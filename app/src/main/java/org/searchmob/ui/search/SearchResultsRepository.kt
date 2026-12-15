@@ -29,6 +29,17 @@ fun interface SearchResultsRepository {
         sortMode: SortMode = SortMode.FRESH_RELEVANT,
         vertical: Vertical = Vertical.WEB,
     ): SearchOutcome = SearchOutcome(search(query))
+
+    /**
+     * [searchWithCorrection] with [activeLensOverride] applied to this one search: a scope name, ""
+     * for no scope, or null for the saved selection. Implementations without scope support ignore it.
+     */
+    suspend fun searchScoped(
+        query: String,
+        sortMode: SortMode,
+        vertical: Vertical,
+        activeLensOverride: String?,
+    ): SearchOutcome = searchWithCorrection(query, sortMode, vertical)
 }
 
 /**
@@ -76,4 +87,17 @@ class InProcessSearchResultsRepository(
         sortMode: SortMode,
         vertical: Vertical,
     ): SearchOutcome = provider().searchWithCorrection(query, sortMode, vertical)
+
+    override suspend fun searchScoped(
+        query: String,
+        sortMode: SortMode,
+        vertical: Vertical,
+        activeLensOverride: String?,
+    ): SearchOutcome =
+        provider().searchWithCorrection(
+            query,
+            sortMode,
+            vertical,
+            activeLensOverride = activeLensOverride,
+        )
 }

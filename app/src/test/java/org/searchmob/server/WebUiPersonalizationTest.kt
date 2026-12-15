@@ -269,6 +269,103 @@ class WebUiPersonalizationTest {
         }
     }
 
+    /** A store that throws on every access, like the zero-knowledge vault once its key is zeroed. */
+    private class LockedStore : PreferencesStore {
+        private fun locked(): Nothing = error("vault is locked: DEK not present in memory")
+
+        override fun observe(): Flow<Preferences> = locked()
+
+        override suspend fun getAll(): Preferences = locked()
+
+        override suspend fun get(key: String): String? = locked()
+
+        override suspend fun put(
+            key: String,
+            value: String,
+        ) = locked()
+
+        override suspend fun remove(key: String) = locked()
+
+        override suspend fun clear() = locked()
+    }
+
+    /** Records the per-search scope override the route passes to the provider. */
+    private class ScopeRecordingProvider : SearchResultProvider {
+        val overrides = mutableListOf<String?>()
+
+        override suspend fun search(query: String): List<SearchResult> =
+            listOf(SearchResult(title = "A page", url = "https://news.example/x", snippet = "s", engine = "e"))
+
+        override suspend fun searchWithCorrection(
+            query: String,
+            sortMode: org.searchmob.engine.sort.SortMode,
+            vertical: org.searchmob.engine.vertical.Vertical,
+            personalize: Boolean,
+            activeLensOverride: String?,
+        ): SearchOutcome {
+            overrides += activeLensOverride
+            return SearchOutcome(search(query))
+        }
+    }
+
+    @Test
+    fun changingScopeWhileTheVaultIsLockedStillAppliesItInsteadOfErroring() {
+        // Regression: in zero-knowledge mode the vault zeroes its key when the app is backgrounded,
+        // i.e. while the owner searches in the browser. The results page still rendered the scope bar
+        // (reads fall back to the sample scopes), but POST /scope's write threw and the owner got a
+        // 500 error page. The scope must now be applied to the redirected search, just not saved.
+        val provider = ScopeRecordingProvider()
+        val server = SearchServer(provider = provider, rankingPreferences = RankingPreferences(LockedStore()))
+        val port = server.start(freeLoopbackPort())
+        try {
+            assertEquals(200, waitForHealthz(port))
+            val (code, loc) =
+                postFormRedirect(port, "/scope", "lens=Developer+docs&q=privacy&sort=fresh&vertical=web")
+            assertTrue("expected a redirect, got $code", code in 300..399)
+            assertTrue("redirect should carry the unsaved scope, was $loc", loc!!.contains("lens=Developer+docs"))
+
+            val (pageCode, html) = get(port, loc)
+            assertEquals(200, pageCode)
+            assertEquals("Developer docs", provider.overrides.last())
+            assertTrue(
+                "the applied scope should show as selected",
+                html.contains("<option value=\"Developer docs\" selected=\"selected\">"),
+            )
+
+            // "No scope" works the same way: an empty lens clears the scope for that search.
+            val (clearCode, clearLoc) = postFormRedirect(port, "/scope", "lens=&q=privacy&sort=fresh&vertical=web")
+            assertTrue("expected a redirect, got $clearCode", clearCode in 300..399)
+            assertEquals(200, get(port, clearLoc!!).first)
+            assertEquals("", provider.overrides.last())
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun savedScopeChangeRedirectsWithoutATransientLens() {
+        val prefs = RankingPreferences(FakeStore())
+        val server = SearchServer(provider = OneResultProvider(), rankingPreferences = prefs)
+        val port = server.start(freeLoopbackPort())
+        try {
+            assertEquals(200, waitForHealthz(port))
+            val (_, loc) = postFormRedirect(port, "/scope", "lens=Developer+docs&q=privacy&sort=fresh&vertical=web")
+            assertFalse("a persisted scope needs no override, was $loc", loc!!.contains("lens="))
+            assertEquals("Developer docs", runBlocking { prefs.load() }.activeLens)
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun transientLensOnlyNamesADefinedScope() {
+        val rules = RankingRules(lenses = listOf(Lens(name = "Docs")))
+        assertEquals(null, transientLens(null, rules))
+        assertEquals("", transientLens("", rules))
+        assertEquals("Docs", transientLens(" Docs ", rules))
+        assertEquals(null, transientLens("Nope", rules))
+    }
+
     @Test
     fun scopeMutationWithoutAQueryFallsBackHome() {
         // The home-page scope selector carries no query; it must still work (fall back to "/"), not error.

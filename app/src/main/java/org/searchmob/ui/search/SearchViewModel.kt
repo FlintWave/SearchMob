@@ -67,6 +67,11 @@ class SearchViewModel(
     private var lastDispatched: String = ""
     private var inFlight: Job? = null
 
+    // A scope picked while the encrypted store could not be written (e.g. the zero-knowledge vault is
+    // locked): kept in memory and applied to this session's searches instead of crashing. "" means
+    // "no scope"; null defers to the saved selection.
+    private var unsavedScope: String? = null
+
     init {
         // Adopt the persisted sort order once on construction (default stays FRESH_RELEVANT).
         preferences?.let {
@@ -91,7 +96,16 @@ class SearchViewModel(
         val prefs = rankingPreferences ?: return
         if (name == mutableActiveLens.value) return
         viewModelScope.launch {
-            prefs.setActiveLens(name)
+            val saved =
+                try {
+                    prefs.setActiveLens(name)
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+            unsavedScope = if (saved) null else name.orEmpty()
             mutableActiveLens.value = name
             if (lastDispatched.isNotBlank()) dispatch(lastDispatched)
         }
@@ -201,7 +215,12 @@ class SearchViewModel(
                 val outcome =
                     runCatching {
                         withContext(ioDispatcher) {
-                            repository.searchWithCorrection(terms, mutableSortMode.value, mutableVertical.value)
+                            repository.searchScoped(
+                                terms,
+                                mutableSortMode.value,
+                                mutableVertical.value,
+                                unsavedScope,
+                            )
                         }
                     }
                 // A cancelled dispatch (a newer query superseded this one) must propagate, not fall
