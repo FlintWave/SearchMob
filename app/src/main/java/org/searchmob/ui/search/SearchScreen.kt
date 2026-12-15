@@ -205,21 +205,21 @@ fun SearchScreen(
                     ErrorState(message = s.message, onRetry = viewModel::retry)
                 is SearchUiState.Results ->
                     SlideUpResults(visible = true) {
-                    ResultsList(
-                        results = s.results,
-                        didYouMean = s.didYouMean,
-                        showingResultsFor = s.showingResultsFor,
-                        summary = s.summary,
-                        engineStatus = s.engineStatus,
-                        actionsRow = s.actionsRow,
-                        instantAnswer = s.instantAnswer,
-                        onSearchCorrected = viewModel::searchCorrected,
-                        onSetDomainRule = viewModel::setDomainRule,
-                        onOpen = { url ->
-                            viewModel.onResultOpened(url)
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                        },
-                    )
+                        ResultsList(
+                            results = s.results,
+                            didYouMean = s.didYouMean,
+                            showingResultsFor = s.showingResultsFor,
+                            summary = s.summary,
+                            engineStatus = s.engineStatus,
+                            actionsRow = s.actionsRow,
+                            instantAnswer = s.instantAnswer,
+                            onSearchCorrected = viewModel::searchCorrected,
+                            onSetDomainRule = viewModel::setDomainRule,
+                            onOpen = { url ->
+                                viewModel.onResultOpened(url)
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            },
+                        )
                     }
             }
         }
