@@ -36,8 +36,13 @@ pipeline. Of particular interest:
 - The app contains no telemetry and collects no analytics or device identifiers.
 - The only outbound traffic is the searches you run, plus an optional launch-time update check that
   queries the GitHub Releases API (https://api.github.com/repos/FlintWave/SearchMob/releases/latest)
-  about once a day to see whether a newer version exists. It is on by default, routed through the same
-  privacy proxy as searches (no cookies, stripped headers, rotated User-Agent), sends no query or
-  identifier, never auto-downloads or auto-installs, and can be turned off in Settings.
+  about once a day to see whether a newer version exists. It is on by default, uses the same HTTP
+  client as searches (no cookies, stripped headers, rotated User-Agent, Tor when Tor routing is on),
+  sends no query or identifier, never auto-downloads or auto-installs, and can be turned off in
+  Settings.
+- SearchMob does not make searches anonymous. Without Tor routing or a VPN, engines see the device's
+  IP address along with each query. Reports of anything that weakens the Tor routing (a DNS lookup or
+  connection made outside Tor while it is on, or traffic that links searches across Tor circuits) are
+  in scope.
 - Releases are signed; verify checksums/signatures on downloaded artifacts.
 - Third-party GitHub Actions are pinned by commit SHA.

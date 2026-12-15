@@ -8,14 +8,25 @@ import java.net.URI
  * removes the same tracking params but otherwise keeps the URL faithful, for the link shown/clicked.
  */
 object UrlNormalizer {
-    private val trackingPrefixes = listOf("utm_")
+    // utm_ (Google Analytics campaign tags) and mtm_ (Matomo) are tracking-only namespaces.
+    private val trackingPrefixes = listOf("utm_", "mtm_")
 
-    // Kept in sync with the desktop app's normalize.py so both strip the same trackers.
+    // The first block is kept in sync with the desktop app's normalize.py so both strip the same
+    // trackers. The second block holds ad-click and email-campaign identifiers that carry no page
+    // content: each one exists only to tie a click back to an ad, campaign, or recipient.
     private val trackingKeys =
         setOf(
             "fbclid", "gclid", "gclsrc", "dclid", "msclkid",
             "mc_cid", "mc_eid", "_hsenc", "_hsmi", "igshid",
             "ref", "ref_src", "yclid",
+            // Google (app/iOS click ids, Merchant Center auto-tagging, cross-domain linker).
+            "gbraid", "wbraid", "srsltid", "_gl", "_ga",
+            // Other ad networks: X/Twitter, TikTok, LinkedIn, Reddit, Adobe Advertising.
+            "twclid", "ttclid", "li_fat_id", "rdt_cid", "s_kwcid", "ef_id",
+            // Email/marketing platforms: Marketo, Omeda, Vero, Wicked Reports, Rebrandly.
+            "mkt_tok", "oly_anon_id", "oly_enc_id", "vero_id", "vero_conv", "wickedid", "rb_clickid",
+            // Matomo/Piwik campaign keys that predate the mtm_ prefix.
+            "pk_campaign", "pk_kwd", "pk_source", "pk_medium", "pk_content",
         )
 
     private fun isTracking(param: String): Boolean {

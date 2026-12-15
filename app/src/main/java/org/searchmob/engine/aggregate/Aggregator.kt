@@ -128,6 +128,9 @@ class Aggregator(
         query: String,
     ): List<AggregatedResult> {
         val nowMillis = System.currentTimeMillis()
+        // Content terms of the query, computed once: used both to pick the best snippet for a page
+        // several engines returned and, below, for the lexical relevance blend.
+        val terms = Relevance.contentTerms(query)
         val buckets = LinkedHashMap<String, MutableBucket>()
         for (item in items) {
             val key = UrlNormalizer.normalize(item.url)
@@ -148,7 +151,7 @@ class Aggregator(
             } else {
                 bucket.engines.add(item.engineId)
                 bucket.score += contribution
-                if (bucket.snippet.isBlank() && item.snippet.isNotBlank()) bucket.snippet = item.snippet
+                if (isBetterSnippet(item.snippet, bucket.snippet, terms)) bucket.snippet = item.snippet
                 // Backfill a blank title the same way: an empty first-seen title would otherwise stick,
                 // render blank, and zero out the title-coverage relevance signal for a result several
                 // engines actually agree on.
@@ -165,7 +168,6 @@ class Aggregator(
         // engine consensus as a strong secondary signal. Without this, near-tied RRF scores let an
         // irrelevant result one engine ranked highly sit among the top hits. The blend is demotion-only
         // and language-agnostic; the existing tie-breakers keep ordering deterministic. See Relevance.
-        val terms = Relevance.contentTerms(query)
         return buckets.values
             .map { bucket ->
                 // Navigational promotion: when the squished query names this result's domain (query
@@ -195,6 +197,29 @@ class Aggregator(
             )
     }
 
+    /**
+     * Whether [candidate] (another engine's snippet for the same page) should replace [current].
+     *
+     * The first engine's snippet used to win unless it was blank, so a terse or off-topic excerpt
+     * could hide a better one another engine returned for the same URL. Now the snippet that shows
+     * more of the query's content words wins, which both helps the reader judge the result and feeds
+     * a fairer signal into the lexical relevance blend. On a tie, a much longer snippet replaces a
+     * stub (under [SHORT_SNIPPET] characters); otherwise the first engine's snippet is kept, so the
+     * choice stays deterministic.
+     */
+    private fun isBetterSnippet(
+        candidate: String,
+        current: String,
+        terms: List<String>,
+    ): Boolean {
+        if (candidate.isBlank()) return false
+        if (current.isBlank()) return true
+        val candidateHits = Relevance.termHits(candidate, terms)
+        val currentHits = Relevance.termHits(current, terms)
+        if (candidateHits != currentHits) return candidateHits > currentHits
+        return current.length < SHORT_SNIPPET && candidate.length > current.length
+    }
+
     /** A structured date from the engine wins; else parse snippet/title. Weak (bare-year) -> null. */
     private fun publishedOf(
         item: EngineResultItem,
@@ -203,6 +228,11 @@ class Aggregator(
         item.publishedMillis?.let { return it }
         val parsed = SnippetDateParser.parse("${item.snippet} ${item.title}", nowMillis)
         return if (parsed == null || parsed.weak) null else parsed.epochMillis
+    }
+
+    private companion object {
+        // A snippet shorter than this is treated as a stub that a longer equally-relevant one replaces.
+        const val SHORT_SNIPPET = 60
     }
 
     private class MutableBucket(

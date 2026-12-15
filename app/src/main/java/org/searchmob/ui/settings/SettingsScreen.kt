@@ -91,6 +91,7 @@ object SettingsTestTags {
     const val SUGGESTIONS_UPSTREAM_SWITCH = "settings_suggestions_upstream_switch"
     const val SUMMARY_SWITCH = "settings_summary_switch"
     const val MEDIA_ACTIONS_SWITCH = "settings_media_actions_switch"
+    const val TOR_ROUTING_SWITCH = "settings_tor_routing_switch"
     const val UPDATE_CHECK_SWITCH = "settings_update_check_switch"
     const val AI_SLOP_CHIPS = "settings_ai_slop_chips"
     const val PERSONALIZATION_SWITCH = "settings_personalization_switch"
@@ -298,6 +299,18 @@ fun SettingsScreen(
                 checked = prefs.mediaActionsEnabled,
                 tag = SettingsTestTags.MEDIA_ACTIONS_SWITCH,
                 onCheckedChange = viewModel::setMediaActionsEnabled,
+            )
+
+            HorizontalDivider()
+
+            // --- Tor routing (opt-in, fails closed) ---
+            SectionTitle(str(R.string.settings_section_tor))
+            ToggleRow(
+                label = str(R.string.settings_tor_routing),
+                supporting = str(R.string.settings_tor_routing_supporting),
+                checked = prefs.torRoutingEnabled,
+                tag = SettingsTestTags.TOR_ROUTING_SWITCH,
+                onCheckedChange = viewModel::setTorRoutingEnabled,
             )
 
             HorizontalDivider()

@@ -288,4 +288,67 @@ class SearchViewModelTest {
             advanceUntilIdle()
             assertTrue(recorded.isEmpty())
         }
+
+    @Test
+    fun setActiveScope_whenTheStoreIsLocked_stillAppliesTheScopeToTheSearch() =
+        runTest(dispatcher) {
+            // Regression: with the zero-knowledge vault locked, persisting the scope threw out of
+            // viewModelScope. The chosen scope must still re-run the search (applied in memory).
+            val lockedStore =
+                object : org.searchmob.data.prefs.PreferencesStore {
+                    private fun locked(): Nothing = error("vault is locked: DEK not present in memory")
+
+                    override fun observe(): kotlinx.coroutines.flow.Flow<org.searchmob.data.prefs.Preferences> =
+                        locked()
+
+                    override suspend fun getAll(): org.searchmob.data.prefs.Preferences = locked()
+
+                    override suspend fun get(key: String): String? = locked()
+
+                    override suspend fun put(
+                        key: String,
+                        value: String,
+                    ) = locked()
+
+                    override suspend fun remove(key: String) = locked()
+
+                    override suspend fun clear() = locked()
+                }
+            val overrides = mutableListOf<String?>()
+            val repo =
+                object : SearchResultsRepository {
+                    override suspend fun search(query: String): List<SearchResult> =
+                        listOf(SearchResult("T", "https://e.com", "s", "ddg"))
+
+                    override suspend fun searchScoped(
+                        query: String,
+                        sortMode: SortMode,
+                        vertical: org.searchmob.engine.vertical.Vertical,
+                        activeLensOverride: String?,
+                    ): SearchOutcome {
+                        overrides += activeLensOverride
+                        return SearchOutcome(results = search(query))
+                    }
+                }
+            val viewModel =
+                SearchViewModel(
+                    repository = repo,
+                    ioDispatcher = dispatcher,
+                    rankingPreferences = org.searchmob.data.prefs.RankingPreferences(lockedStore),
+                )
+            viewModel.onQueryChange("kotlin")
+            viewModel.submit()
+            advanceUntilIdle()
+            assertEquals(null, overrides.last())
+
+            viewModel.setActiveScope("Developer docs")
+            advanceUntilIdle()
+            assertEquals("Developer docs", viewModel.activeLens.value)
+            assertEquals("Developer docs", overrides.last())
+            assertTrue(viewModel.state.value is SearchUiState.Results)
+
+            viewModel.setActiveScope(null)
+            advanceUntilIdle()
+            assertEquals("", overrides.last())
+        }
 }

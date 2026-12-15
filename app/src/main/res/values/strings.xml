@@ -12,7 +12,7 @@
     <string name="service_channel_name">Search service</string>
     <string name="service_channel_description">Keeps the on-device search service available.</string>
     <string name="service_notification_title">SearchMob is running</string>
-    <string name="service_notification_text">On-device private search is available.</string>
+    <string name="service_notification_text">On-device search is available.</string>
     <string name="service_notification_stop">Stop</string>
 
     <!-- Service controls -->
@@ -170,16 +170,19 @@
     <string name="settings_close">Close</string>
     <string name="settings_section_suggestions">Suggestions</string>
     <string name="settings_suggestions_upstream">Live suggestions from the web</string>
-    <string name="settings_suggestions_upstream_supporting">Off by default. When on, what you type is sent to DuckDuckGo\'s suggestion service through the privacy proxy as you type, to offer live autocomplete. Off keeps suggestions to your local history only.</string>
+    <string name="settings_suggestions_upstream_supporting">Off by default. When on, what you type is sent to DuckDuckGo\'s suggestion service as you type, without cookies or identifiers, to offer live autocomplete. DuckDuckGo still sees your IP address unless Tor routing is on. Off keeps suggestions to your local history only.</string>
     <string name="settings_media_actions">Media links for films, music, books, and games</string>
     <string name="settings_media_actions_supporting">On by default. When a search is about a film, musician, album, book, or game, shows a row of canonical places to watch, listen, read, or play it (free and open options first) and nudges those up in results. Uses only the Wikipedia lookup the summary already makes; the links are built on your device.</string>
+    <string name="settings_section_tor">Tor routing</string>
+    <string name="settings_tor_routing">Send searches through Tor</string>
+    <string name="settings_tor_routing_supporting">Off by default. Needs Orbot running with its SOCKS proxy on 127.0.0.1:9050. Engines then see a Tor exit relay instead of your IP address, and each search uses new circuits. Searches get slower, some engines block Tor, and if Tor is not running searches fail instead of going out directly. Not needed if Orbot\'s VPN mode already covers SearchMob.</string>
     <string name="settings_summary">Wikipedia summary for some searches</string>
-    <string name="settings_summary_supporting">On by default. For entity-like queries, shows a short summary card above results from the related Wikipedia article. Adds at most one extra request to Wikipedia (already a search engine here) through the privacy proxy.</string>
+    <string name="settings_summary_supporting">On by default. For entity-like queries, shows a short summary card above results from the related Wikipedia article. Adds at most one extra request to Wikipedia (already a search engine here), sent like a search: without cookies or identifiers.</string>
 
     <!-- Updates (opt-out launch-time GitHub check) -->
     <string name="settings_section_updates">Updates</string>
     <string name="settings_update_check">Check for updates on launch</string>
-    <string name="settings_update_check_supporting">On by default. Checks GitHub about once a day for a newer release, through the privacy proxy. This is the only outbound traffic that is not a search. Turn it off to disable it.</string>
+    <string name="settings_update_check_supporting">On by default. Checks GitHub about once a day for a newer release, without cookies or identifiers. This is the only outbound traffic that is not a search. Turn it off to disable it.</string>
     <string name="update_available_title">Update available</string>
     <string name="update_available_body">A newer version of SearchMob is available: %1$s. You can download it from the releases page.</string>
     <string name="update_open_releases">Open releases page</string>
@@ -285,24 +288,24 @@
     <string name="about_title">About &amp; privacy</string>
 
     <string name="about_what_title">What SearchMob is</string>
-    <string name="about_what_body">SearchMob is a private, on-device metasearch app. It runs a small local service on your phone and queries public search engines directly on your behalf. There are no SearchMob servers, so your searches never pass through any service we operate.</string>
+    <string name="about_what_body">SearchMob is an on-device metasearch app. It runs a small local service on your phone and queries public search engines directly on your behalf. There are no SearchMob servers, so your searches never pass through any service we operate.</string>
 
     <string name="about_nodata_title">We never receive your data</string>
     <string name="about_nodata_body">SearchMob sends nothing back to its developers. The only outbound traffic is the searches you run, plus an optional once-a-day update check to GitHub that you can turn off in Settings.</string>
     <string name="about_nodata_item_telemetry">No telemetry, no analytics, and no crash or diagnostic reporting.</string>
     <string name="about_nodata_item_accounts">No accounts to sign in to and no advertising IDs.</string>
     <string name="about_nodata_item_ids">No device identifiers. We don\'t read your ANDROID_ID, IMEI, or MAC address.</string>
-    <string name="about_nodata_item_outbound">No background phone-home: the app makes no outbound calls except the searches you run and an optional once-a-day update check to GitHub, routed through the privacy proxy, that you can turn off in Settings.</string>
+    <string name="about_nodata_item_outbound">No background phone-home: the app makes no outbound calls except the searches you run and an optional once-a-day update check to GitHub that you can turn off in Settings.</string>
 
     <string name="about_protect_title">How it protects you when you search</string>
-    <string name="about_protect_proxy">SearchMob acts as a privacy proxy to the upstream engines. Requests carry no cookies, no referrer, and no user or device identifier, and the User-Agent is rotated on each request. It never scrapes Google.</string>
+    <string name="about_protect_proxy">SearchMob removes what it can from each request to the upstream engines: no cookies, no referrer, no user or device identifier, and a User-Agent that changes on each request. Each search uses fresh connections, so engines cannot link your searches through a reused connection. This limits tracking but does not make you anonymous: engines still see your IP address and your query unless Tor routing is on. It never scrapes Google.</string>
     <string name="about_protect_history">Search history is off by default. If you turn it on, it stays local to your device, is encrypted at rest, and you can purge it at any time. An optional zero-knowledge passphrase mode means even a copy of the database is useless without your passphrase.</string>
 
     <string name="about_tips_title">Tips to keep searches more private</string>
     <string name="about_tips_history">Keep history off, or use the zero-knowledge passphrase mode if you want it on.</string>
     <string name="about_tips_pii">Avoid queries that contain your real name, address, or account details.</string>
     <string name="about_tips_byokey">Remember that bring-your-own API keys tie those queries to your account at that provider.</string>
-    <string name="about_tips_vpn">Use a trustworthy VPN or Tor if you want to hide your IP from the upstream engines. Otherwise they still see your request\'s source IP.</string>
+    <string name="about_tips_vpn">Turn on Tor routing in Settings (it needs the Orbot app) or use a trustworthy VPN to hide your IP address from the upstream engines. Otherwise they see it on every search.</string>
     <string name="about_tips_clear">Clear your history periodically.</string>
 
     <string name="about_caveat_title">A caveat</string>

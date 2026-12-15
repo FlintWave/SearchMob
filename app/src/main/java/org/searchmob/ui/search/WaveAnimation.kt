@@ -11,11 +11,12 @@ data class WaveConfig(
     val alpha: Float,
 )
 
-val THREE_LAYERS: List<WaveConfig> = listOf(
-    WaveConfig(frequency = 2.0f, amplitude = 0.35f, speed = 1.0f, alpha = 0.45f),
-    WaveConfig(frequency = 3.5f, amplitude = 0.25f, speed = 1.4f, alpha = 0.35f),
-    WaveConfig(frequency = 5.0f, amplitude = 0.15f, speed = 0.7f, alpha = 0.25f),
-)
+val THREE_LAYERS: List<WaveConfig> =
+    listOf(
+        WaveConfig(frequency = 2.0f, amplitude = 0.35f, speed = 1.0f, alpha = 0.45f),
+        WaveConfig(frequency = 3.5f, amplitude = 0.25f, speed = 1.4f, alpha = 0.35f),
+        WaveConfig(frequency = 5.0f, amplitude = 0.15f, speed = 0.7f, alpha = 0.25f),
+    )
 
 fun easeProgress(rawProgress: Float): Float {
     val p = rawProgress.coerceIn(0f, 1f)
@@ -25,7 +26,11 @@ fun easeProgress(rawProgress: Float): Float {
 
 private const val FRONT_FALLOFF = 0.06f
 
-private fun smoothstep(edge0: Float, edge1: Float, value: Float): Float {
+private fun smoothstep(
+    edge0: Float,
+    edge1: Float,
+    value: Float,
+): Float {
     if (edge1 <= edge0) return if (value < edge0) 0f else 1f
     val t = ((value - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
@@ -46,8 +51,9 @@ fun waveY(
     val frontWidth = (abs(width) * FRONT_FALLOFF).coerceAtLeast(1f)
     val ampFactor = smoothstep(0f, frontWidth, fillX - x)
 
-    val phase = (x / width) * config.frequency * 2.0 * PI +
-        timeSeconds.toDouble() * config.speed * 2.0 * PI
+    val phase =
+        (x / width) * config.frequency * 2.0 * PI +
+            timeSeconds.toDouble() * config.speed * 2.0 * PI
     val normalizedY = (sin(phase) * config.amplitude * ampFactor).toFloat()
     return height * (0.5f + normalizedY * 0.5f)
 }

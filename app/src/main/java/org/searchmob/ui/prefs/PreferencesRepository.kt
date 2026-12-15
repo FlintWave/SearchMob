@@ -31,6 +31,14 @@ class PreferencesRepository(
         val mediaActions: Boolean,
     )
 
+    /** Search-behaviour prefs grouped into one combine slot, for the same reason as [Presentation]. */
+    private data class Behaviour(
+        val updateCheck: Boolean,
+        val aiSlop: String,
+        val sortMode: String,
+        val tor: Boolean,
+    )
+
     val preferences: Flow<UserPreferences> =
         combine(
             // First five flows feed the typed five-arg combine; the rest are folded in below because
@@ -52,13 +60,14 @@ class PreferencesRepository(
             },
             store.getBoolean(PreferenceKeys.UPSTREAM_SUGGESTIONS_ENABLED, false),
             store.getBoolean(PreferenceKeys.SUMMARY_ENABLED, true),
-            // The typed combine tops out at five flows, so the update-check flag and the AI-slop mode
-            // share one sub-flow here; destructured below into their respective fields.
+            // The typed combine tops out at five flows, so the update-check flag, the AI-slop mode, the
+            // sort mode, and Tor routing share one sub-flow here; unpacked below into their fields.
             combine(
                 store.getBoolean(PreferenceKeys.UPDATE_CHECK_ENABLED, true),
                 store.getString(PreferenceKeys.AI_SLOP_MODE, "downrank"),
                 store.getString(PreferenceKeys.SORT_MODE, "fresh"),
-            ) { updateCheck, aiSlop, sortMode -> Triple(updateCheck, aiSlop, sortMode) },
+                store.getBoolean(PreferenceKeys.TOR_ROUTING_ENABLED, false),
+            ) { updateCheck, aiSlop, sortMode, tor -> Behaviour(updateCheck, aiSlop, sortMode, tor) },
             // The two theme slots, the font size, and the UI language share one sub-flow (the local
             // presentation prefs); the typed combine tops out at five flows but four fit here.
             combine(
@@ -70,8 +79,8 @@ class PreferencesRepository(
             ) { lightId, darkId, font, language, media ->
                 Presentation(lightId, darkId, font, language, media)
             },
-        ) { base, upstreamSuggestions, summary, updateAndSlopSort, presentation ->
-            val (updateCheck, aiSlop, sortMode) = updateAndSlopSort
+        ) { base, upstreamSuggestions, summary, behaviour, presentation ->
+            val (updateCheck, aiSlop, sortMode, tor) = behaviour
             base.copy(
                 upstreamSuggestionsEnabled = upstreamSuggestions,
                 summaryEnabled = summary,
@@ -83,6 +92,7 @@ class PreferencesRepository(
                 fontPointSize = clampFontPointSize(presentation.font.toIntOrNull() ?: DEFAULT_FONT_POINT_SIZE),
                 language = presentation.language,
                 mediaActionsEnabled = presentation.mediaActions,
+                torRoutingEnabled = tor,
             )
         }
 
@@ -271,6 +281,14 @@ class PreferencesRepository(
 
     /** One-shot read for the search providers deciding whether to surface media actions. */
     suspend fun mediaActionsEnabled(): Boolean = mediaActionsEnabled.first()
+
+    /** Whether outbound requests go through the local Tor SOCKS proxy. Default off. */
+    val torRoutingEnabled: Flow<Boolean> =
+        store.getBoolean(PreferenceKeys.TOR_ROUTING_ENABLED, false)
+
+    suspend fun setTorRoutingEnabled(enabled: Boolean) = store.setBoolean(PreferenceKeys.TOR_ROUTING_ENABLED, enabled)
+
+    suspend fun torRoutingEnabled(): Boolean = torRoutingEnabled.first()
 
     suspend fun setHistoryEnabled(enabled: Boolean) = store.setBoolean(PreferenceKeys.HISTORY_ENABLED, enabled)
 

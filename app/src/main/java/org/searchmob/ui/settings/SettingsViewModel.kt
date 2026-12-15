@@ -284,6 +284,10 @@ class SettingsViewModel(
         viewModelScope.launch { preferences.setSummaryEnabled(enabled) }
     }
 
+    fun setTorRoutingEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setTorRoutingEnabled(enabled) }
+    }
+
     fun setMediaActionsEnabled(enabled: Boolean) {
         viewModelScope.launch { preferences.setMediaActionsEnabled(enabled) }
     }

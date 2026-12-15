@@ -236,6 +236,19 @@ object Relevance {
     }
 
     /**
+     * How many of [terms] appear in [text] as whole (stemmed, separator-bridged) words. Used to pick
+     * the most informative snippet when several engines return the same page.
+     */
+    fun termHits(
+        text: String,
+        terms: List<String>,
+    ): Int {
+        if (terms.isEmpty() || text.isBlank()) return 0
+        val stems = bridgedStems(text)
+        return terms.count { stem(it) in stems }
+    }
+
+    /**
      * How well [title]/[snippet] match [terms], in [0, 1]. Higher = better query match.
      *
      * Combines whole-word coverage (fraction of query terms present anywhere), title coverage (the same

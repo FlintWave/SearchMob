@@ -27,6 +27,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
@@ -329,10 +330,18 @@ fun Application.searchModule(
             val sortParam = call.request.queryParameters["sort"]
             val sortMode = resolveSort(sortParam, vertical)
             val rules = rankingPreferences?.load() ?: RankingRules.EMPTY
+            // A `lens` parameter applies a scope (or, empty, no scope) to this one search without
+            // persisting it. POST /scope falls back to it when the encrypted store cannot be written,
+            // e.g. the zero-knowledge vault locked while the app was in the background, so changing
+            // the scope still re-runs the search instead of failing.
+            val lensParam = transientLens(call.request.queryParameters["lens"], rules)
             // An inline `+name` token applies a saved scope to this one search, additively and
             // without persisting it. The engines, summary, and correction run on the cleaned query;
             // the original text is echoed in the box so the token round-trips on a re-search.
-            val (query, scope) = ScopeToken.parse(rawQuery, rules)
+            val (query, tokenScope) = ScopeToken.parse(rawQuery, rules)
+            val scope = tokenScope ?: lensParam
+            // Show the transiently applied scope as selected in the scope bar.
+            val shownRules = if (lensParam != null) rules.copy(activeLens = lensParam.ifEmpty { null }) else rules
             val startedAtNanos = System.nanoTime()
             val outcome =
                 if (query.isBlank()) {
@@ -372,7 +381,7 @@ fun Application.searchModule(
                     text,
                     rawQuery,
                     outcome,
-                    rules,
+                    shownRules,
                     editable,
                     sortMode.value,
                     vertical.value,
@@ -521,8 +530,12 @@ fun Application.searchModule(
             if (!guardMutation(call, rankingPreferences)) return@post
             val params = call.receiveParameters()
             val lens = params["lens"].orEmpty().trim()
-            rankingPreferences!!.setActiveLens(lens.ifEmpty { null })
-            redirectToResults(call, params)
+            // The write can fail when the encrypted store is unavailable (the zero-knowledge vault
+            // zeroes its key whenever the app goes to the background, which is exactly when the owner
+            // is using the browser). That used to surface as a 500 error page after a search. Apply
+            // the chosen scope to the redirected search instead; it just isn't remembered.
+            val saved = persistOrFalse { rankingPreferences!!.setActiveLens(lens.ifEmpty { null }) }
+            redirectToResults(call, params, transientLens = if (saved) null else lens)
         }
 
         // Settings page + preference / personalization writes. Owner-only (loopback): the page 404s
@@ -540,6 +553,7 @@ fun Application.searchModule(
                     summaryEnabled = userPreferences.summaryEnabled(),
                     upstreamSuggestionsEnabled = userPreferences.upstreamSuggestionsEnabled.first(),
                     mediaActionsEnabled = userPreferences.mediaActionsEnabled(),
+                    torRoutingEnabled = userPreferences.torRoutingEnabled(),
                     historyEnabled = userPreferences.preferences.first().historyEnabled,
                     updateCheckEnabled = userPreferences.updateCheckEnabled(),
                     personalizationEnabled = userPreferences.personalizationEnabled(),
@@ -564,6 +578,7 @@ fun Application.searchModule(
             userPreferences!!.setSummaryEnabled(params["summary_enabled"].isFormOn())
             userPreferences.setUpstreamSuggestionsEnabled(params["upstream_suggestions_enabled"].isFormOn())
             userPreferences.setMediaActionsEnabled(params["media_actions_enabled"].isFormOn())
+            userPreferences.setTorRoutingEnabled(params["tor_routing_enabled"].isFormOn())
             userPreferences.setHistoryEnabled(params["history_enabled"].isFormOn())
             userPreferences.setUpdateCheckEnabled(params["update_check_enabled"].isFormOn())
             userPreferences.setPersonalizationEnabled(params["personalization_enabled"].isFormOn())
@@ -651,6 +666,7 @@ private data class SettingsView(
     val summaryEnabled: Boolean,
     val upstreamSuggestionsEnabled: Boolean,
     val mediaActionsEnabled: Boolean,
+    val torRoutingEnabled: Boolean,
     val historyEnabled: Boolean,
     val updateCheckEnabled: Boolean,
     val personalizationEnabled: Boolean,
@@ -868,6 +884,7 @@ private suspend fun guardPrefs(
 private suspend fun redirectToResults(
     call: ApplicationCall,
     params: Parameters,
+    transientLens: String? = null,
 ) {
     val query = params["q"].orEmpty().trim()
     if (query.isEmpty()) {
@@ -879,8 +896,37 @@ private suspend fun redirectToResults(
     val target =
         "/search?q=${URLEncoder.encode(query, "UTF-8")}" +
             "&vertical=${URLEncoder.encode(vertical, "UTF-8")}" +
-            "&sort=${URLEncoder.encode(sort, "UTF-8")}"
+            "&sort=${URLEncoder.encode(sort, "UTF-8")}" +
+            (transientLens?.let { "&lens=${URLEncoder.encode(it, "UTF-8")}" } ?: "")
     call.respondRedirect(target, permanent = false)
+}
+
+/**
+ * Run a persisting [write], returning false instead of throwing when the backing store rejects it
+ * (e.g. a locked vault). Cancellation still propagates.
+ */
+private suspend fun persistOrFalse(write: suspend () -> Unit): Boolean =
+    try {
+        write()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+/**
+ * Resolve the `lens` query parameter of a search: null when absent or not one of the owner's scopes,
+ * "" for an explicit "No scope", otherwise the exact scope name. Only names a defined scope, so a
+ * crafted value can at most select one of the existing (read-only) filters for that request.
+ */
+internal fun transientLens(
+    raw: String?,
+    rules: RankingRules,
+): String? {
+    val name = raw?.trim() ?: return null
+    if (name.isEmpty()) return ""
+    return rules.lenses.firstOrNull { it.name == name }?.name
 }
 
 /** Return to the page the POST came from when it is one of our own origins; else home. */
@@ -1664,6 +1710,19 @@ private fun HTML.renderSettingsPage(
                     }
                 }
                 section("card") {
+                    h2 { +"Tor routing" }
+                    checkRow(
+                        "tor_routing_enabled",
+                        "Send searches through Tor (needs Orbot)",
+                        prefs.torRoutingEnabled,
+                    )
+                    p("hint") {
+                        +"Engines then see a Tor exit relay instead of your IP address. Needs Orbot running "
+                        +"with its SOCKS proxy on 127.0.0.1:9050. Searches are slower, some engines block "
+                        +"Tor, and if Tor is not running searches fail instead of going out directly."
+                    }
+                }
+                section("card") {
                     h2 { +"Suggestions" }
                     checkRow("summary_enabled", "Show the Wikipedia summary card", prefs.summaryEnabled)
                     checkRow(
@@ -1681,7 +1740,7 @@ private fun HTML.renderSettingsPage(
                     checkRow("history_enabled", "Save my search history (on-device, encrypted)", prefs.historyEnabled)
                     checkRow(
                         "update_check_enabled",
-                        "Check for SearchMob updates (about once a day, via the privacy proxy)",
+                        "Check for SearchMob updates (about once a day, no cookies or identifiers)",
                         prefs.updateCheckEnabled,
                     )
                     checkRow(

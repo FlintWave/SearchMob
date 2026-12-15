@@ -18,12 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.draw.drawWithContent
 import kotlinx.coroutines.isActive
 
 @Composable
@@ -108,7 +108,10 @@ fun FluidSearchBar(
 }
 
 @Composable
-fun SlideUpResults(visible: Boolean, content: @Composable () -> Unit) {
+fun SlideUpResults(
+    visible: Boolean,
+    content: @Composable () -> Unit,
+) {
     val borderAlpha = remember { Animatable(1f) }
     val accentColor = MaterialTheme.colorScheme.primary
 
