@@ -20,11 +20,13 @@ Changelog: https://github.com/FlintWave/SearchMob/blob/HEAD/CHANGELOG.md
 
 AutoName: SearchMob
 Description: |-
-  A private, battery-friendly, always-on metasearch service for Android. SearchMob acts as a
-  privacy proxy to upstream search engines (no cookies, no referrer, no user identifier, rotated
-  User-Agent), runs entirely on-device with a loopback-only local HTTP interface, and keeps any
-  opt-in stored data encrypted at rest. There are no SearchMob servers: your queries never touch
-  one. No telemetry, no analytics, no device identifiers, no proprietary Google libraries.
+  A battery-friendly, always-on metasearch service for Android. SearchMob queries several search
+  engines directly from your phone, sending no cookies, referrer, or user identifier and rotating the
+  User-Agent, and can route all traffic through Tor (with Orbot) so engines don't see your IP
+  address. It runs entirely on-device with a loopback-only local HTTP interface and keeps any opt-in
+  stored data encrypted at rest. There are no SearchMob servers: your queries never touch one. No
+  telemetry, no analytics, no device identifiers, no proprietary Google libraries. Without Tor or a
+  VPN, engines still see your IP address and your queries.
 
 RepoType: git
 Repo: https://github.com/FlintWave/SearchMob.git

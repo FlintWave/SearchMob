@@ -3,14 +3,16 @@
 [![CI](https://github.com/FlintWave/SearchMob/actions/workflows/ci.yml/badge.svg)](https://github.com/FlintWave/SearchMob/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 
-**A private, battery-friendly, always-on metasearch app for Android.**
+**A battery-friendly, always-on metasearch app for Android that keeps your searches on your phone.**
 
 SearchMob gives you the experience of running your own [SearXNG](https://searxng.org) instance, but
 as a native Android app that runs entirely on your phone, with **no SearchMob servers and no
-telemetry of any kind**. It aggregates results from several search engines, acts as a privacy proxy
-so those engines see no cookies/identifier from you (even the Wikipedia summary card's thumbnail is
-re-served through the proxy, so your browser never contacts a third party), and keeps anything it
-stores encrypted at rest (with an optional zero-knowledge mode).
+telemetry of any kind**. It aggregates results from several search engines, strips cookies and
+identifiers from what it sends them (the Wikipedia summary card's thumbnail is fetched by the app and
+re-served locally, so your browser never contacts a third party), can route everything through Tor,
+and keeps anything it stores encrypted at rest (with an optional zero-knowledge mode). It reduces
+what the engines learn about you; it does not make you anonymous. See
+[What SearchMob can and can't hide](#what-searchmob-can-and-cant-hide).
 
 > **Status:** released and verified on Android 15. Grab the current version from the
 > [Releases](https://github.com/FlintWave/SearchMob/releases/latest) page. Ongoing work and design
@@ -18,16 +20,23 @@ stores encrypted at rest (with an optional zero-knowledge mode).
 
 > **On a computer too?** There is a companion desktop app,
 > [**SearchMob Desktop**](https://github.com/FlintWave/SearchMob-Desktop), for Windows, macOS, and
-> Linux: the same engines, the same privacy proxy, and the same store-nothing defaults, plus
-> desktop-only extras (a local-AI answer box and an MCP server for AI agents). Run **both** to keep
-> every search on every device private, with no third-party search account anywhere.
+> Linux: the same engines, the same request stripping, and the same store-nothing defaults, plus
+> desktop-only extras (a local-AI answer box and an MCP server for AI agents). Run **both** to get the
+> same behaviour on every device, with no third-party search account anywhere.
 
 ## What it does
 
-- **Private metasearch on your device.** Queries are fanned out in parallel to **DuckDuckGo, Mojeek,
+- **Metasearch on your device.** Queries are fanned out in parallel to **DuckDuckGo, Mojeek,
   Marginalia, Mwmbl, and Wikipedia** (plus optional bring-your-own **Brave**, **Mojeek**, and **Kagi**
-  API keys), then de-duplicated and re-ranked. The app proxies the requests: upstream engines see no
-  cookies, no referrer, no user/device identifier, and a rotated User-Agent. It **never scrapes Google**.
+  API keys), then de-duplicated and re-ranked. Requests carry no cookies, no referrer, no user/device
+  identifier, and a rotated User-Agent, and each search uses fresh connections and a fresh TLS
+  session so consecutive searches can't be linked through connection reuse. Tracking parameters are
+  stripped from result links. It **never scrapes Google**.
+- **Optional Tor routing.** With [Orbot](https://guardianproject.info/apps/org.torproject.android/)
+  running, one switch sends every request through Tor so engines see an exit relay instead of your
+  IP address. Hostnames are resolved by Tor, not your network's DNS; each search, and each engine
+  within it, gets its own circuit; and if Tor isn't running, searches fail instead of going out
+  directly. Off by default because it's slower and some engines block Tor.
 - **Search operators.** The query syntax you already know: `"exact phrase"`, `-term`, `site:` /
   `-site:`, `intitle:`, `inurl:`, `filetype:` (or `ext:`), `before:` / `after:` dates, and `OR`.
   Operators the upstream engines understand are forwarded to them; all structural filters are also
@@ -56,7 +65,7 @@ stores encrypted at rest (with an optional zero-knowledge mode).
   domain-rule and scope management, Goggles import, and search-history view/clear.
 - **No data ever leaves for us.** No analytics, no crash/diagnostic reporting, no accounts, no ad IDs,
   no device identifiers. The only outbound traffic is the searches you run, plus an optional once-a-day
-  update check to GitHub (on by default, routed through the privacy proxy) that you can turn off in
+  update check to GitHub (on by default, sent without cookies or identifiers) that you can turn off in
   Settings.
 - **Always-on, battery-friendly.** A native `specialUse` foreground service runs a loopback-only HTTP
   search server, restarts on boot, and is event-driven. It holds **no wake-lock while idle**, so the
@@ -71,6 +80,39 @@ stores encrypted at rest (with an optional zero-knowledge mode).
   zero-knowledge passphrase. You can **view your history in the app, delete individual entries, and
   export/import it as JSON** to move it to a new device. BYO API keys are likewise encrypted at rest.
   (See the in-app **About & privacy** screen for the full methodology and caveats.)
+
+## What SearchMob can and can't hide
+
+SearchMob controls what it adds to a request. It can't control what the network reveals.
+
+**What it does:**
+
+- Sends no cookies, referrer, or device, user, or install identifier, and stores no cookies engines set.
+- Rotates the User-Agent, and opens new connections with a new TLS session for every search.
+- Strips tracking parameters (`utm_*`, `gclid`, `fbclid`, and more than 30 others) from result links.
+- Sends nothing to its developers: no telemetry, crash reports, or accounts.
+- Keeps history off by default, and encrypted on the device when you turn it on.
+
+**What engines can still see, with Tor routing off:**
+
+- **Your IP address.** It is on every request and is usually enough to link your searches together and
+  place you roughly on a map.
+- **Your query and its timing.** A query containing your name, address, or account details identifies
+  you regardless of anything else.
+- **A connection fingerprint.** The TLS handshake looks like Android's, not like the browser named in
+  the rotated User-Agent, so an engine that checks can tell these requests apart from a browser's.
+- **Your API key**, if you use Brave, Kagi, or Mojeek with your own key: those searches are tied to your
+  account with that provider.
+
+Your network operator and DNS resolver also see which engines you contact (not what you search for;
+that part is encrypted).
+
+**With Tor routing on**, engines see a Tor exit relay instead of your IP address, and your network sees
+only a connection to Tor. The query, timing, fingerprint, and API-key points above still apply, Tor
+exits are shared and public, and some engines block or slow them. Tor routing covers SearchMob's
+own requests only: opening a result hands the link to your browser, which connects on its own unless
+it also uses Tor (Tor Browser, or Orbot's VPN mode). A VPN is the other option: it hides
+your IP from the engines but the VPN provider sees all of your traffic instead.
 
 ## Install
 

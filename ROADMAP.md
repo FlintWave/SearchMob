@@ -38,8 +38,9 @@ All seven phase proposals are written and pass `openspec validate --strict`. Sta
 ## Key constraints carried through every phase
 
 - **Battery:** event-driven; never hold a wake-lock while idle; loopback is not Doze-gated.
-- **Privacy:** no telemetry, no analytics, no device identifiers; upstream engines see no cookies,
-  no referrer, a rotated User-Agent, and no user identity.
+- **Privacy:** no telemetry, no analytics, no device identifiers; upstream requests carry no
+  cookies, no referrer, a rotated User-Agent, and no app-added identifier. Engines still see the
+  source IP unless Tor routing (opt-in) or a VPN is used; docs must not claim anonymity.
 - **Android restrictions:** target API 35; FGS must declare `specialUse` type + matching
   permission; OEM battery killers (Samsung/Xiaomi/OnePlus/Huawei) require user setup steps that
   can reset on firmware updates, so ship in-app guidance.

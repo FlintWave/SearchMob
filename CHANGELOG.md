@@ -6,6 +6,25 @@ versioning (`YY.MM.VV`).
 
 ## [Unreleased]
 
+### Added
+- **Optional Tor routing.** A Settings switch (in the app and on the served Settings page) sends all
+  outbound traffic through Orbot's SOCKS proxy (`127.0.0.1:9050`). Hostnames are resolved by Tor, each
+  search and each engine within it get their own circuits, and requests fail rather than go direct
+  when Tor isn't running. Off by default.
+
+### Changed
+- Each search now runs on fresh connections with a fresh TLS session, so engines can't link
+  consecutive searches through connection reuse or TLS session resumption.
+- More tracking parameters are stripped from result links (Google `gbraid`/`wbraid`/`srsltid`/`_gl`,
+  TikTok, X, LinkedIn, Reddit, Adobe, Marketo, Matomo `mtm_*`/`pk_*`, and others), and proxy/origin
+  headers that can carry an address are stripped from outbound requests.
+- Image thumbnails are no longer written to a disk cache outside the encrypted store.
+- README, F-Droid description, About, and Settings text no longer call SearchMob a "privacy proxy" or
+  "private search"; they say what engines can still see and how Tor or a VPN changes it.
+- Changing the scope after a search no longer shows an error page when the encrypted store is locked.
+- Results: at most two results per site in the top ten, and merged duplicates keep the most
+  informative snippet.
+
 ## 26.11.01 — 2026-11-04
 
 ### Build System
