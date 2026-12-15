@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import org.searchmob.engine.aggregate.AggregatedResult
 import org.searchmob.engine.aggregate.Aggregator
 import org.searchmob.engine.aggregate.EngineOutcome
+import org.searchmob.engine.aggregate.HostCrowding
 import org.searchmob.engine.correct.NoopSpellCorrector
 import org.searchmob.engine.correct.SpellCorrector
 import org.searchmob.engine.http.HttpClientFactory
@@ -270,9 +271,19 @@ class MetaSearchResultProvider(
             } else {
                 personalizedBase
             }
+        // Host crowding: at most two results per site on the first page, so one site cannot crowd
+        // the others off the first screen (extra results move just below it, nothing is dropped).
+        // Skipped for the strict date sort, whose order is the point. Before the rules pass, so a
+        // pinned or raised domain still lands where the owner asked.
+        val diversified =
+            if (sortMode == SortMode.DATE) {
+                personalized
+            } else {
+                HostCrowding.apply(personalized, hostOf = { DomainRanker.host(it.url) })
+            }
         val ranked =
             DomainRanker.apply(
-                items = personalized,
+                items = diversified,
                 rules = rules,
                 hostOf = { DomainRanker.host(it.url) },
                 textOf = { "${it.title} ${it.snippet}" },

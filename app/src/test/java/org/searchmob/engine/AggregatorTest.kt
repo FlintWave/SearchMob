@@ -62,6 +62,37 @@ class AggregatorTest {
         }
 
     @Test
+    fun mergedResultKeepsTheSnippetThatMatchesMoreOfTheQuery() =
+        runTest {
+            // The first engine's snippet used to win whenever it was non-blank; a more informative
+            // snippet from another engine for the same page now replaces an off-topic one.
+            val a =
+                FakeEngine("a", listOf(item("a", "https://example.com/x", 0, snippet = "Home page of Example Inc.")))
+            val b =
+                FakeEngine(
+                    "b",
+                    listOf(item("b", "https://example.com/x", 0, snippet = "Install the rust toolchain with rustup")),
+                )
+            val out = Aggregator().aggregate(SearchQuery("install rust"), listOf(a to ctx(), b to ctx())).results
+            assertEquals("Install the rust toolchain with rustup", out.single().snippet)
+        }
+
+    @Test
+    fun equallyRelevantSnippetKeepsTheFirstUnlessItIsAStub() =
+        runTest {
+            val long = "A detailed overview of the topic with plenty of surrounding context for the reader."
+            val first = FakeEngine("a", listOf(item("a", "https://example.com/x", 0, snippet = long)))
+            val second = FakeEngine("b", listOf(item("b", "https://example.com/x", 0, snippet = "$long More text.")))
+            val kept = Aggregator().aggregate(SearchQuery("zebra"), listOf(first to ctx(), second to ctx())).results
+            assertEquals(long, kept.single().snippet)
+
+            val stub = FakeEngine("a", listOf(item("a", "https://example.com/y", 0, snippet = "Overview")))
+            val full = FakeEngine("b", listOf(item("b", "https://example.com/y", 0, snippet = long)))
+            val replaced = Aggregator().aggregate(SearchQuery("zebra"), listOf(stub to ctx(), full to ctx())).results
+            assertEquals(long, replaced.single().snippet)
+        }
+
+    @Test
     fun navigationalQueryPromotesOfficialSiteOverLiteralForumHits() =
         runTest {
             // Regression: for "threejs" the official three.js site (one engine, ranked last, dotted
