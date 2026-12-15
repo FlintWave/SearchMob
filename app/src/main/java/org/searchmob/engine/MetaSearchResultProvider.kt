@@ -11,6 +11,8 @@ import org.searchmob.engine.aggregate.HostCrowding
 import org.searchmob.engine.correct.NoopSpellCorrector
 import org.searchmob.engine.correct.SpellCorrector
 import org.searchmob.engine.http.HttpClientFactory
+import org.searchmob.engine.http.NetworkRouting
+import org.searchmob.engine.http.PrivateSession
 import org.searchmob.engine.query.QueryOperators
 import org.searchmob.engine.rank.DomainRanker
 import org.searchmob.engine.rank.PersonalizationModel
@@ -64,6 +66,9 @@ class MetaSearchResultProvider(
     // Whether the media actions row + canonical-platform promotion are on. Defaults off so callers
     // and tests behave exactly as before.
     private val mediaActionsEnabled: suspend () -> Boolean = { false },
+    // Outbound routing (direct or Tor). Each search runs in its own PrivateSession derived from
+    // [httpClient] so no connection or TLS session links one search to the next.
+    private val routing: NetworkRouting = NetworkRouting.SHARED,
 ) : SearchResultProvider {
     /** Convenience constructor for a fixed registry (tests and callers without dynamic config). */
     constructor(
@@ -100,10 +105,22 @@ class MetaSearchResultProvider(
         vertical: Vertical,
         personalize: Boolean,
         activeLensOverride: String?,
+    ): SearchOutcome {
+        if (query.isBlank()) return SearchOutcome(emptyList())
+        return PrivateSession.open(httpClient, routing).use { session ->
+            searchIn(session, query, sortMode, vertical, personalize, activeLensOverride)
+        }
+    }
+
+    private suspend fun searchIn(
+        session: PrivateSession,
+        query: String,
+        sortMode: SortMode,
+        vertical: Vertical,
+        personalize: Boolean,
+        activeLensOverride: String?,
     ): SearchOutcome =
         coroutineScope {
-            if (query.isBlank()) return@coroutineScope SearchOutcome(emptyList())
-
             // Google-fu style operators (site:/intitle:/before:/etc., see QueryOperators) are parsed
             // once here so the operator-free text can drive anything that reasons about "what is the
             // user asking about" rather than "how do I fetch it".
@@ -123,6 +140,7 @@ class MetaSearchResultProvider(
             val mediaOn = mediaActionsEnabled()
             val (results, upstreamRaw, engineStatus) =
                 aggregateRanked(
+                    session,
                     query,
                     vertical,
                     rules,
@@ -177,7 +195,7 @@ class MetaSearchResultProvider(
                 )
             }
             val (retryResults, _, _) =
-                aggregateRanked(autoCorrection, vertical, rules, sortMode, slop, slopMode, model)
+                aggregateRanked(session, autoCorrection, vertical, rules, sortMode, slop, slopMode, model)
             if (retryResults.isEmpty()) {
                 SearchOutcome(
                     results,
@@ -197,11 +215,24 @@ class MetaSearchResultProvider(
             }
         }
 
+    /** Active engines bound to this search's private client, with Tor-length deadlines when routed. */
+    private suspend fun engineContexts(
+        session: PrivateSession,
+        region: LanguageRegion?,
+    ): List<Pair<EngineAdapter, EngineContext>> {
+        val engines = registryProvider().activeEngines(session.client, region)
+        if (!session.torEnabled) return engines
+        return engines.map { (adapter, ctx) ->
+            adapter to ctx.copy(timeoutMs = maxOf(ctx.timeoutMs, PrivateSession.TOR_ENGINE_TIMEOUT_MS))
+        }
+    }
+
     /**
      * Aggregate [query] (parsing any Google-fu operators it contains — see [QueryOperators]), sort,
      * apply [rules] locally; return (results, correction, per-engine status).
      */
     private suspend fun aggregateRanked(
+        session: PrivateSession,
         query: String,
         vertical: Vertical,
         rules: RankingRules,
@@ -228,7 +259,7 @@ class MetaSearchResultProvider(
                 // understand site:/OR syntax (Wikipedia/Marginalia/Mwmbl); the vertical or user site:
                 // constraint is still enforced locally by the filter below.
                 SearchQuery(scoped, rankingTerms = parsed.cleanText, unscopedTerms = parsed.cleanText),
-                registryProvider().activeEngines(httpClient, region),
+                engineContexts(session, region),
             )
         // Operators the engines cannot be trusted to honor (intitle:/inurl:/filetype:/before:/after:/
         // -exclusions/site: scoping) are enforced locally here, before sort/personalization/rules see

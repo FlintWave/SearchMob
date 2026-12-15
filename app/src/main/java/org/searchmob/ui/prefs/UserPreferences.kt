@@ -37,6 +37,9 @@ data class UserPreferences(
     // For a resolved media entity, show the "Listen/Watch/Read/Play on" actions row and nudge those
     // canonical platforms up in ranking. Default on; uses only the Wikipedia lookup the summary makes.
     val mediaActionsEnabled: Boolean = true,
+    // Send every outbound request through a local Tor SOCKS proxy (Orbot), failing closed when it is
+    // not running. Off by default: it needs a separate app and makes searches slower.
+    val torRoutingEnabled: Boolean = false,
 ) {
     fun isEngineEnabled(engineId: String): Boolean = engineEnabled[engineId] ?: true
 }
@@ -68,6 +71,7 @@ object PreferenceKeys {
     const val AI_SLOP_MODE = "ai_slop_mode"
     const val LANGUAGE = "language"
     const val MEDIA_ACTIONS_ENABLED = "media_actions_enabled"
+    const val TOR_ROUTING_ENABLED = "tor_routing_enabled"
 
     // Stored as a string because the store has no Long type; parsed back to a Long timestamp.
     const val LAST_UPDATE_CHECK_MS = "last_update_check_ms"

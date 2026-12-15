@@ -553,6 +553,7 @@ fun Application.searchModule(
                     summaryEnabled = userPreferences.summaryEnabled(),
                     upstreamSuggestionsEnabled = userPreferences.upstreamSuggestionsEnabled.first(),
                     mediaActionsEnabled = userPreferences.mediaActionsEnabled(),
+                    torRoutingEnabled = userPreferences.torRoutingEnabled(),
                     historyEnabled = userPreferences.preferences.first().historyEnabled,
                     updateCheckEnabled = userPreferences.updateCheckEnabled(),
                     personalizationEnabled = userPreferences.personalizationEnabled(),
@@ -577,6 +578,7 @@ fun Application.searchModule(
             userPreferences!!.setSummaryEnabled(params["summary_enabled"].isFormOn())
             userPreferences.setUpstreamSuggestionsEnabled(params["upstream_suggestions_enabled"].isFormOn())
             userPreferences.setMediaActionsEnabled(params["media_actions_enabled"].isFormOn())
+            userPreferences.setTorRoutingEnabled(params["tor_routing_enabled"].isFormOn())
             userPreferences.setHistoryEnabled(params["history_enabled"].isFormOn())
             userPreferences.setUpdateCheckEnabled(params["update_check_enabled"].isFormOn())
             userPreferences.setPersonalizationEnabled(params["personalization_enabled"].isFormOn())
@@ -664,6 +666,7 @@ private data class SettingsView(
     val summaryEnabled: Boolean,
     val upstreamSuggestionsEnabled: Boolean,
     val mediaActionsEnabled: Boolean,
+    val torRoutingEnabled: Boolean,
     val historyEnabled: Boolean,
     val updateCheckEnabled: Boolean,
     val personalizationEnabled: Boolean,
@@ -1707,6 +1710,19 @@ private fun HTML.renderSettingsPage(
                     }
                 }
                 section("card") {
+                    h2 { +"Tor routing" }
+                    checkRow(
+                        "tor_routing_enabled",
+                        "Send searches through Tor (needs Orbot)",
+                        prefs.torRoutingEnabled,
+                    )
+                    p("hint") {
+                        +"Engines then see a Tor exit relay instead of your IP address. Needs Orbot running "
+                        +"with its SOCKS proxy on 127.0.0.1:9050. Searches are slower, some engines block "
+                        +"Tor, and if Tor is not running searches fail instead of going out directly."
+                    }
+                }
+                section("card") {
                     h2 { +"Suggestions" }
                     checkRow("summary_enabled", "Show the Wikipedia summary card", prefs.summaryEnabled)
                     checkRow(
@@ -1724,7 +1740,7 @@ private fun HTML.renderSettingsPage(
                     checkRow("history_enabled", "Save my search history (on-device, encrypted)", prefs.historyEnabled)
                     checkRow(
                         "update_check_enabled",
-                        "Check for SearchMob updates (about once a day, via the privacy proxy)",
+                        "Check for SearchMob updates (about once a day, no cookies or identifiers)",
                         prefs.updateCheckEnabled,
                     )
                     checkRow(

@@ -85,4 +85,21 @@ class UrlNormalizerTest {
             UrlNormalizer.stripTracking("https://example.com/p/?id=1"),
         )
     }
+
+    @Test
+    fun stripsAdClickAndCampaignIdentifiersBeyondTheDesktopSet() {
+        val url =
+            "https://example.com/p?keep=1&gbraid=a&wbraid=b&srsltid=c&_gl=d&_ga=e&twclid=f&ttclid=g" +
+                "&li_fat_id=h&rdt_cid=i&s_kwcid=j&ef_id=k&mkt_tok=l&oly_anon_id=m&oly_enc_id=n" +
+                "&vero_id=o&vero_conv=p&wickedid=q&rb_clickid=r&pk_campaign=s&pk_kwd=t" +
+                "&mtm_source=u&mtm_campaign=v&id=2"
+        assertEquals("https://example.com/p?keep=1&id=2", UrlNormalizer.stripTracking(url))
+    }
+
+    @Test
+    fun keepsParamsThatOnlyResembleTrackers() {
+        // Prefix matching is limited to utm_/mtm_; a key like "pk" or "page_ref" is real content.
+        val url = "https://example.com/p?pk=7&page_ref=2&gl=us&ga=1"
+        assertEquals(url, UrlNormalizer.stripTracking(url))
+    }
 }

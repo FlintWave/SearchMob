@@ -135,6 +135,7 @@ class WebUiSettingsTest {
             assertTrue(html.contains("""name="update_check_enabled""""))
             assertTrue(html.contains("""name="language""""))
             assertTrue(html.contains("""name="personalization_enabled""""))
+            assertTrue(html.contains("""name="tor_routing_enabled""""))
             assertTrue(html.contains("Result personalization"))
             assertTrue(html.contains("/settings/personalization/export"))
         } finally {
@@ -156,7 +157,7 @@ class WebUiSettingsTest {
                     "/settings/prefs",
                     "sort_mode=date&ai_slop_mode=hide&summary_enabled=on" +
                         "&media_actions_enabled=on&history_enabled=on&update_check_enabled=on" +
-                        "&personalization_enabled=on&language=es",
+                        "&personalization_enabled=on&tor_routing_enabled=on&language=es",
                 )
             assertTrue("expected redirect, got $code", code in 300..399)
             runBlocking {
@@ -170,6 +171,8 @@ class WebUiSettingsTest {
                 assertTrue(prefs.preferences.first().historyEnabled)
                 assertTrue(prefs.updateCheckEnabled())
                 assertTrue(prefs.personalizationEnabled())
+                assertTrue(prefs.torRoutingEnabled())
+                assertTrue(prefs.preferences.first().torRoutingEnabled)
                 assertEquals("es", prefs.language())
             }
         } finally {

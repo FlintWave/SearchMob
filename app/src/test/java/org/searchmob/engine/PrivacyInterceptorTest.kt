@@ -76,4 +76,26 @@ class PrivacyInterceptorTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun stripsHeadersThatCanCarryAClientAddressOrOrigin() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody("ok"))
+        server.start()
+        try {
+            val client = OkHttpClient.Builder().addInterceptor(PrivacyInterceptor(Random(1))).build()
+            val leaky =
+                listOf("Forwarded", "Via", "X-Real-IP", "True-Client-IP", "Client-IP", "Origin", "X-Forwarded-For")
+            val request =
+                Request.Builder().url(server.url("/")).apply {
+                    leaky.forEach { header(it, "192.0.2.7") }
+                }.build()
+            client.newCall(request).execute().close()
+
+            val recorded = server.takeRequest()
+            leaky.forEach { assertNull("$it must not reach the upstream", recorded.getHeader(it)) }
+        } finally {
+            server.shutdown()
+        }
+    }
 }
